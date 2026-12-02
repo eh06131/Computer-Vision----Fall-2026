@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Satellite vs Radar Nowcasting</title>
+<meta name="description" content="Nowcasting the July 2025 Texas Hill Country flood with pySTEPS optical flow, comparing satellite and radar data.">
+<style>
+  :root {
+    --navy: #0d2240;
+    --navy-2: #163259;
+    --accent: #e8622c;
+    --ink: #1b2430;
+    --muted: #5a6575;
+    --line: #dde3ea;
+    --paper: #ffffff;
+    --tint: #f3f6f9;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  a { color: var(--accent); }
+  header {
+    background: var(--navy);
+    color: #fff;
+    padding: 64px 16px 56px;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 16px; }
+  header .wrap { padding: 0; }
+  .kicker { color: var(--accent); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; font-size: 13px; margin: 0 0 12px; }
+  h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.15; margin: 0 0 16px; }
+  .byline { color: #c9d3e0; margin: 0 0 28px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn {
+    display: inline-block; padding: 11px 20px; border-radius: 8px; font-weight: 600; text-decoration: none;
+    background: var(--accent); color: #fff;
+  }
+  .btn.ghost { background: transparent; color: #fff; border: 1.5px solid #8ea0b8; }
+  .btn:hover { filter: brightness(1.08); }
+  nav { border-bottom: 1px solid var(--line); background: var(--paper); position: sticky; top: 0; z-index: 5; }
+  nav .wrap { display: flex; gap: 22px; overflow-x: auto; padding: 12px 16px; white-space: nowrap; }
+  nav a { color: var(--muted); text-decoration: none; font-size: 15px; font-weight: 500; }
+  nav a:hover { color: var(--ink); }
+  section { padding: 48px 0 8px; }
+  h2 { font-size: 28px; margin: 0 0 14px; color: var(--navy); }
+  h3 { font-size: 20px; margin: 28px 0 8px; color: var(--navy-2); }
+  p { margin: 0 0 14px; }
+  .lead { font-size: 19px; color: var(--ink); }
+  figure { margin: 22px 0 8px; }
+  figure img { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+  .callout {
+    background: var(--tint); border-radius: 10px; padding: 18px 22px; margin: 22px 0;
+  }
+  .callout strong { color: var(--navy); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 18px 0; }
+  @media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
+  .card h4 { margin: 0 0 6px; color: var(--navy); font-size: 16px; }
+  .card ul { margin: 0; padding-left: 18px; }
+  ul.points { padding-left: 20px; }
+  ul.points li { margin-bottom: 6px; }
+  .refs li { margin-bottom: 8px; font-size: 15px; color: var(--muted); }
+  footer { margin-top: 56px; padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="kicker">Computer Vision · Fall 2026 · Final Project</p>
+    <h1>Satellite vs Radar Images for Nowcasting Extreme Precipitation Events</h1>
+    <p class="byline">Eric Hollas</p>
+    <div class="buttons">
+      <!-- Put Project.pptx in this docs folder, or replace the link with a shared slides link -->
+      <a class="btn" href="Project.pptx">Presentation</a>
+      <!-- Replace with your repository URL -->
+      <a class="btn ghost" href="https://github.com/YOUR-USERNAME/YOUR-REPO">Code repository</a>
+    </div>
+  </div>
+</header>
+
+<nav>
+  <div class="wrap">
+    <a href="#question">Question</a>
+    <a href="#event">The Event</a>
+    <a href="#data">Data</a>
+    <a href="#method">Method</a>
+    <a href="#results">Results</a>
+    <a href="#conclusions">Conclusions</a>
+    <a href="#references">References</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <section id="question">
+    <h2>The question</h2>
+    <p class="lead">Early warnings for floods depend on nowcasting: forecasting where storms will be over the next few hours. Nowcasting tools such as pySTEPS were built for radar, but radar is expensive and missing in much of the world. Satellites see everywhere.</p>
+    <p><strong>Can satellite images stand in for radar when nowcasting a flood?</strong></p>
+    <div class="cols">
+      <div class="card">
+        <h4>From past research</h4>
+        <ul>
+          <li>pySTEPS nowcasting library, built for radar [2]</li>
+          <li>Lucas-Kanade nowcasting on raw satellite images [4]</li>
+          <li>Satellite nowcasting where radar is scarce [3]</li>
+          <li>Fractions Skill Score for scoring [1]</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>New in this project</h4>
+        <ul>
+          <li>Converted satellite images into radar-like input</li>
+          <li>One pipeline for satellite and radar on the same grid</li>
+          <li>Head-to-head test against real radar rain</li>
+          <li>Failure analysis on a stationary flood storm</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="event">
+    <h2>The event: Texas Hill Country flood</h2>
+    <p>On the night of July 4, 2025, storms stalled over Kerr County northwest of San Antonio and flooded the Guadalupe River. The study covers 13 days around the flood (June 28 to July 10, 2025).</p>
+    <figure>
+      <img src="figures/satellite_preview.png" alt="Four satellite infrared images of the storm over Kerrville on the night of July 4, 2025">
+      <figcaption>GOES-East infrared on the flood night. Bright areas are cold cloud tops. The cyan line marks the storm edge (235 K) and the red star is Kerrville.</figcaption>
+    </figure>
+  </section>
+
+  <section id="data">
+    <h2>Data and pipeline</h2>
+    <div class="cols">
+      <div class="card">
+        <h4>Satellite</h4>
+        <ul>
+          <li>NASA GPM_MERGIR (GOES-East infrared)</li>
+          <li>Brightness temperature in Kelvin</li>
+          <li>4 km pixels, every 30 minutes</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>Radar</h4>
+        <ul>
+          <li>NOAA MRMS, built from the NEXRAD radars</li>
+          <li>Rain rate in mm/h</li>
+          <li>1 km pixels, regridded to the satellite grid</li>
+        </ul>
+      </div>
+    </div>
+    <p>Each source goes through the same stages: pull, merge, clean, and save in one shared format. The nowcasting code cannot tell which instrument the data came from, so the comparison is fair.</p>
+
+    <h3>Turning satellite into radar-like input</h3>
+    <p>Missing satellite pixels are filled first from the frames before and after, then from nearby pixels with OpenCV inpainting. Then the satellite data is converted three ways: raw brightness temperature, storm intensity (bigger means stronger, like radar), and an estimated rain rate in mm/h [5].</p>
+    <figure>
+      <img src="figures/radar_ready_products.png" alt="The same moment shown as brightness temperature, storm intensity, and estimated rain rate">
+      <figcaption>The same moment as three radar-like inputs. All three mark the same storm pixels; only the values around them differ.</figcaption>
+    </figure>
+    <figure>
+      <img src="figures/satellite_vs_radar.png" alt="Satellite infrared image next to radar rain rate at the same moment">
+      <figcaption>What each instrument sees at the same moment. The cold cloud shield (left) covers far more area than the actual rain (right).</figcaption>
+    </figure>
+  </section>
+
+  <section id="method">
+    <h2>Method</h2>
+    <p><strong>Lucas-Kanade optical flow</strong> (pySTEPS) measures how storms moved over the last three hourly images, then slides the latest image forward up to six hours. <strong>Persistence</strong> is the baseline: it assumes nothing changes.</p>
+    <p>Each prediction is scored against what actually happened with the <strong>Fractions Skill Score (FSS)</strong>, from 0 (no overlap) to 1 (perfect). FSS is one minus the mean squared error between storm fractions, divided by its worst case. A score above 0.5 + f/2, where f is the share of the area with storm, counts as useful skill [1]. Nowcasts start every 3 hours, 101 in total, and are scored inside a box around Kerrville.</p>
+    <figure>
+      <img src="figures/bt_motion.png" alt="Satellite image with arrows showing the measured storm motion">
+      <figcaption>Motion measured by Lucas-Kanade on the flood night. The yellow box is the scored area.</figcaption>
+    </figure>
+  </section>
+
+  <section id="results">
+    <h2>Results</h2>
+
+    <h3>1. Satellite: tracking beats doing nothing, for about an hour</h3>
+    <p>Lucas-Kanade beats persistence at every lead time, but useful skill lasts only about an hour at 20 km (two hours at 100 km). Converting satellite to radar-like units did not help: raw brightness temperature scored best.</p>
+    <figure>
+      <img src="figures/fss_vs_lead.png" alt="Line chart of FSS against lead time for three satellite inputs and persistence">
+      <figcaption>Average FSS at 20 km over 101 nowcasts. Points above the red line show useful skill.</figcaption>
+    </figure>
+    <div class="grid2">
+      <figure>
+        <img src="figures/scale_lead_lk.png" alt="Heat map of FSS by scale and lead time for Lucas-Kanade">
+        <figcaption>Lucas-Kanade by scale and lead time. Stars mark useful skill.</figcaption>
+      </figure>
+      <figure>
+        <img src="figures/scale_lead_persistence.png" alt="Heat map of FSS by scale and lead time for persistence">
+        <figcaption>Persistence by scale and lead time.</figcaption>
+      </figure>
+    </div>
+
+    <h3>2. The flood night: a storm that stands still</h3>
+    <p>On the night that mattered most, the storm barely moved. Rain kept re-forming over Kerrville, and Lucas-Kanade moved it away from the danger. Optical flow can move storms, but it cannot predict storms that grow or form in place.</p>
+    <figure>
+      <img src="figures/radar_case.png" alt="Grid comparing actual radar rain, Lucas-Kanade prediction, and persistence at plus 1, 3, and 6 hours">
+      <figcaption>Radar nowcast from 06:00 UTC on July 4, 2025. Rows: actual, Lucas-Kanade, persistence. Columns: +1, +3, and +6 hours.</figcaption>
+    </figure>
+
+    <h3>3. Satellite vs radar for predicting rain</h3>
+    <p>All three predictions are scored against the same thing: the actual radar rain. Radar predicts rain best, persistence is close behind, and satellite falls far below and never reaches useful skill. Cold cloud tops are not where the rain falls.</p>
+    <figure>
+      <img src="figures/rain_predicted_vs_actual.png" alt="Line chart comparing satellite prediction, radar prediction, and persistence against actual radar rain">
+      <figcaption>Rain rate, predicted vs actual (radar), FSS at 20 km over 101 nowcasts.</figcaption>
+    </figure>
+  </section>
+
+  <section id="conclusions">
+    <h2>Conclusions</h2>
+    <ul class="points">
+      <li>Optical flow buys a short but real warning window.</li>
+      <li>Satellite is a storm tracker, not a rain gauge.</li>
+      <li>Disguising satellite as radar adds no information.</li>
+      <li>The deadliest storms are the ones that stand still.</li>
+    </ul>
+    <div class="callout">
+      <strong>Future work:</strong> better ways to encode satellite data as radar-like input, Fisher information techniques, learned fitting between the two sources, and tests across storm types, terrain, and time of day.
+    </div>
+  </section>
+
+  <section id="references">
+    <h2>References</h2>
+    <ol class="refs">
+      <li>N. M. Roberts and H. W. Lean, "Scale-selective verification of rainfall accumulations from high-resolution forecasts of convective events," <em>Mon. Weather Rev.</em>, vol. 136, no. 1, pp. 78–97, 2008.</li>
+      <li>S. Pulkkinen et al., "Pysteps: An open-source Python library for probabilistic precipitation nowcasting (v1.0)," <em>Geosci. Model Dev.</em>, vol. 12, pp. 4185–4219, 2019.</li>
+      <li>R. R. Burton et al., "Satellite-based nowcasting of West African mesoscale storms has skill at up to 4-h lead time," <em>Weather Forecast.</em>, vol. 37, no. 4, pp. 445–455, 2022.</li>
+      <li>J. Smith et al., "Evaluating pySTEPS optical flow algorithms for convection nowcasting over the Maritime Continent using satellite data," <em>Nat. Hazards Earth Syst. Sci.</em>, vol. 24, pp. 567–582, 2024.</li>
+      <li>G. A. Vicente, R. A. Scofield, and W. P. Menzel, "The operational GOES infrared rainfall estimation technique," <em>Bull. Amer. Meteor. Soc.</em>, vol. 79, pp. 1883–1898, 1998.</li>
+    </ol>
+  </section>
+
+  <footer>
+    Data: NASA GES DISC (GPM_MERGIR) and NOAA MRMS via the AWS Open Data Registry. Nowcasting with pySTEPS.
+  </footer>
+</main>
+
+</body>
+</html>
